@@ -41,7 +41,7 @@ import unicodedata
 FRONTEND_VERSION = 3
 ESPEAK_VOICE = "en-us"
 SEPARATOR = "_"
-FRONTENDS = ("espeak", "own")
+FRONTENDS = ("espeak", "own", "ng")
 FRONTEND_VARIABLE = "TINY_VOCA_FRONTEND"
 _frontend = os.environ.get(FRONTEND_VARIABLE, "espeak")
 if _frontend not in FRONTENDS:
@@ -51,10 +51,10 @@ PAD, BOS, EOS, SP, UNK = "<pad>", "<bos>", "<eos>", "<sp>", "<unk>"
 SPECIALS = (PAD, BOS, EOS, SP, UNK)
 PUNCTUATION = (",", ".", "?", "!", ";", ":", '"', "'", "(", ")", "—", "…")
 CONSONANTS = ("p", "b", "t", "d", "k", "ɡ", "f", "v", "θ", "ð", "s", "z", "ʃ", "ʒ", "h",
-              "m", "n", "ŋ", "l", "ɹ", "j", "w", "tʃ", "dʒ", "ɾ", "ʔ")
+              "m", "n", "ŋ", "l", "ɹ", "j", "w", "tʃ", "dʒ", "ɾ", "ʔ", "kp", "gb", "ɲ", "ɓ", "ɗ", "ƙ", "r")
 VOWELS = ("ə", "ɐ", "ɚ", "ᵻ", "ɪ", "i", "iː", "ɛ", "æ", "ʌ", "ɑː", "ɔ", "ɔː", "ʊ", "uː", "ɜː",
           "eɪ", "aɪ", "ɔɪ", "oʊ", "aʊ", "iə", "oː",
-          "ɑːɹ", "ɔːɹ", "oːɹ", "ɪɹ", "ɛɹ", "ʊɹ", "aɪɚ", "aɪə", "əl", "n̩")
+          "ɑːɹ", "ɔːɹ", "oːɹ", "ɪɹ", "ɛɹ", "ʊɹ", "aɪɚ", "aɪə", "əl", "n̩", "a", "e", "o", "u")
 PHONES = CONSONANTS + VOWELS
 # Append-only: changing the order or removing a symbol invalidates checkpoints.
 SYMBOLS = SPECIALS + PUNCTUATION + PHONES
@@ -124,6 +124,9 @@ def _dizione():
 
 
 def frontend_identity():
+    if _frontend == "ng":
+        from . import ng_frontend
+        return {"frontend_version": 1, "phonemizer": "ng_frontend", "language": ng_frontend.runtime_info()["language"], "symbols": list(SYMBOLS)}
     if _frontend == "own":
         phonemizer = _dizione()
         return {"frontend_version": phonemizer.VERSION, "phonemizer": "dizione", "symbols": list(SYMBOLS)}
@@ -134,6 +137,9 @@ def frontend_identity():
 def frontend_runtime():
     """What an annotation run records about the exact program behind its
     tokens: the eSpeak version, or the fingerprint of the phonemizer build."""
+    if _frontend == "ng":
+        from . import ng_frontend
+        return ng_frontend.runtime_info()
     if _frontend == "own":
         return {"phonemizer": _dizione().identity()["fingerprint"]}
     return {"espeak_version": espeak_version()}
@@ -269,6 +275,9 @@ def tokenize(pieces):
 def phonemize(text):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("text must not be empty")
+    if _frontend == "ng":
+        from . import ng_frontend
+        return tokenize(ng_frontend.pieces(normalize_text(text)))
     if _frontend == "own":
         return tokenize(_dizione().pieces(text))
     pieces = []
